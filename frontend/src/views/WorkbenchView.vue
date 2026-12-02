@@ -158,6 +158,53 @@
             </span>
           </div>
         </div>
+        <div v-if="meta.key === 'drilling_log' && handoverLinks" class="detail-chain handover-links-panel" data-testid="drilling-handover-links">
+          <h4>班组交接关联（原班补报 / 交接包 / 本次接件 / 地层复核）</h4>
+          <div class="handover-link-grid">
+            <div class="handover-link-item">
+              <label>交接包</label>
+              <span v-if="handoverLinks.package">
+                {{ handoverLinks.package.交接号 }} · {{ handoverLinks.package.交接状态 }}
+              </span>
+              <span v-else>无关联交接包</span>
+            </div>
+            <div class="handover-link-item">
+              <label>原班补报</label>
+              <span v-if="handoverLinks.supplement">
+                {{ handoverLinks.supplement.补报号 }} · {{ handoverLinks.supplement.更正进尺_m }}m ·
+                {{ handoverLinks.supplement.核清状态 }}
+              </span>
+              <span v-else>无补报</span>
+            </div>
+            <div class="handover-link-item">
+              <label>本次接件回执</label>
+              <span v-if="handoverLinks.receipt">
+                {{ handoverLinks.receipt.回执号 }} · 实收 {{ handoverLinks.receipt.实际采用量_m }}m ·
+                {{ handoverLinks.receipt.实际经办人 }} · {{ handoverLinks.receipt.签收时间 }}
+              </span>
+              <span v-else>尚未正式接件（下载/查看不算签收）</span>
+            </div>
+            <div class="handover-link-item">
+              <label>地层复核采用</label>
+              <span v-if="handoverLinks.review">
+                {{ handoverLinks.review.复核号 }} · 采用 {{ handoverLinks.review.实际采用进尺_m }}m
+                （{{ handoverLinks.review.采用来源 === 'receipt' ? '回执旧14米' : '补报已核13.5米' }}）
+              </span>
+              <span v-else>尚未提交复核</span>
+            </div>
+          </div>
+          <div class="handover-link-actions">
+            <RouterLink class="btn accent handover-goto" to="/handover">打开班组交接台办理 →</RouterLink>
+            <RouterLink
+              v-if="handoverLinks.receipt"
+              class="btn primary handover-goto"
+              data-testid="open-receipt-sheet"
+              :to="`/handover?receipt=${encodeURIComponent(handoverLinks.receipt.回执号)}`"
+            >
+              从本班日志打开实收单（{{ handoverLinks.receipt.回执号 }}）
+            </RouterLink>
+          </div>
+        </div>
         <button class="btn" type="button" @click="selectedRow = null; rowCrossChain = null">关闭</button>
       </div>
     </div>
@@ -195,11 +242,11 @@ const moduleKeyRef = toRef(props, 'moduleKey')
 const {
   meta, rows, total, errorMessage, filters, filterFields,
   showCreate, creating, createValues, showCrossFeatures,
-  crossSummary, selectedRow, rowCrossChain,
+  crossSummary, selectedRow, rowCrossChain, handoverLinks,
   stats, statusSummary, boreholeProgress, stratumVisualData,
   testLinkageData, statusBadge,
   resetFilters, exportRows, openCreate, submitCreate,
-  runAction, loadCrossSummary, rowClick,
+  runAction, loadCrossSummary, rowClick, reload,
 } = useWorkbench(moduleKeyRef)
 </script>
 
@@ -250,6 +297,13 @@ const {
 .chain-path { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .chain-node { font-size: 12px; padding: 2px 6px; background: #dbeafe; border-radius: 4px; color: #1e40af; }
 .chain-arrow { color: #9ca3af; margin: 0 2px; }
+
+.handover-links-panel { background: #f6f9f4; border: 1px solid #cfdbd5; }
+.handover-link-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 10px; }
+.handover-link-item { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: #1f2937; }
+.handover-link-item label { font-size: 11px; color: #9ca3af; }
+.handover-link-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.handover-goto { text-decoration: none; display: inline-block; font-size: 13px; }
 
 .clickable-row { cursor: pointer; }
 .clickable-row:hover { background: #f0fdf4; }

@@ -32,6 +32,23 @@ class Store:
 
     @contextmanager
     def edit(self, module):
+        active = self.active.get()
+        if active is not None:
+            # 已在事务中（例如一个动作级联写另一个模块）：复用外层连接与事务，
+            # 在同一事务内额外持久化请求的模块，避免第二连接 BEGIN IMMEDIATE 自锁。
+            db, _current, _records = active
+            records = self.read(db, module)
+            token = self.active.set((db, module, records))
+            try:
+                yield
+                db.execute(
+                    "UPDATE modules SET records=? WHERE name=?",
+                    (json.dumps(records, ensure_ascii=False), module),
+                )
+            finally:
+                self.active.reset(token)
+            return
+
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             records = self.read(db, module)

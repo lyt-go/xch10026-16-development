@@ -20,6 +20,13 @@ from app.services.survey_report import SurveyReportService
 from app.services.quality_check import QualityCheckService
 from app.services.equipment_calib import EquipmentCalibService
 from app.services.data_archive import DataArchiveService
+from app.services.handover import (
+    CrewSupplementModuleService,
+    HandoverHubService,
+    HandoverPackageModuleService,
+    HandoverReceiptModuleService,
+    HandoverReviewModuleService,
+)
 
 SERVICES: dict[str, BaseModuleService] = {
     "project_register": ProjectRegisterService(),
@@ -40,6 +47,12 @@ SERVICES: dict[str, BaseModuleService] = {
     "quality_check": QualityCheckService(),
     "equipment_calib": EquipmentCalibService(),
     "data_archive": DataArchiveService(),
+    # 班组交接子系统（通用资源路由同样可读写）
+    "handover": HandoverHubService(),
+    "handover_package": HandoverPackageModuleService(),
+    "handover_receipt": HandoverReceiptModuleService(),
+    "crew_supplement": CrewSupplementModuleService(),
+    "handover_review": HandoverReviewModuleService(),
 }
 
 

@@ -653,3 +653,12 @@ SEED_ROWS: dict[str, list[dict[str, Any]]] = {
   '归档状态': '数据归档样例3',
   '备注说明': '数据归档样例3'}]
 }
+
+# ---- 班组交接场景：合并专用模块与 ZK-01 第12回次关联数据 ---------------
+from app.handover_seed import build_related_seed_rows, build_scenario_rows  # noqa: E402
+
+for _module, _rows in build_scenario_rows().items():
+    SEED_ROWS[_module] = _rows
+for _module, _rows in build_related_seed_rows().items():
+    SEED_ROWS.setdefault(_module, []).extend(_rows)
+

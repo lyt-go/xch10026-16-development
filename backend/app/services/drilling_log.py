@@ -38,6 +38,20 @@ class DrillingLogService(BaseModuleService):
                     return f"cross_constraint_drilling_log_anomaly_detected"
         return None
 
+    def get_entry(self, entry_id: int) -> dict[str, Any] | None:
+        """详情附带班组交接关联：原班补报、交接包、本次接件回执、地层复核。"""
+        entry = store.find(self.MODULE, entry_id)
+        if entry is None:
+            return None
+        enriched = dict(entry)
+        try:
+            from app.services.handover import handover_service
+            links = handover_service.links_for_log(entry_id)
+            enriched["handover_links"] = links
+        except Exception:  # 交接子系统未就绪时不影响日志详情
+            enriched["handover_links"] = None
+        return enriched
+
     def get_drilling_progress(self, borehole_id: str) -> dict[str, Any]:
         """获取单孔钻进进度。"""
         rows = store.rows(self.MODULE)

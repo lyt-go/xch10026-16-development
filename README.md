@@ -75,3 +75,42 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 班组交接（第 12 回次 14m / 13.5m 更正场景）
+
+在 18 个通用模块之外，新增「班组交接台」(`frontend/src/views/HandoverView.vue`，路由 `/handover`)
+与交接领域服务 `app/services/handover.py`、场景数据 `app/handover_seed.py`、专用路由
+`app/routers/handover.py`，把「原班导出交接包 → 接班按原交接号登记实收 → 原班补报核准 →
+地层复核按回执/补报采用」做成可复查、可恢复、幂等的闭环。
+
+内置场景（全新数据库自动播种）：钻孔 `ZK-01` 第 1~11 回次已审阅归档（合计 18.4m，冻结不可覆盖）；
+交接包 `HJ-ZK01-20261202-01` 含第 12 回次 `14.0m` 交接文件 `F-ZK01-R12-140`，文件已完整送达
+接班台并有查看/下载事件，但**尚无正式接件**；原班补报 `SUP-ZK01-R12-01` 把进尺更正为
+`13.5m` 并附迟到异常说明，状态为「已受理 / 待核清」；地层记录 `STRA-ZK01-R12` 待复核。
+
+关键不变量与接口（完整清单见 `GET /api/handover/guide`，OpenAPI 见 `/docs`）：
+
+| 用例 | 接口 | 规则 |
+| --- | --- | --- |
+| 交接台全量状态与累计对照 | `GET /api/handover/state`、`GET /api/handover/cumulative` | 接件簿/台账/复核采用/归档冻结多口径对照 |
+| 原班导出交接包 | `POST /api/handover/packages`、`GET /api/handover/packages/{原交接号}` | 新包生成新文件编号；禁止借用已收件文件（`file_already_received`）；同回次禁止重复开包 |
+| 下载交接文件 | `GET /api/handover/packages/{hno}/download?round_no=12` | 按原号可重复取回同一次交接；下载/查看只记事件，**不等于签收** |
+| 登记回次实收 | `POST /api/handover/receipts` | 自然键 `(原交接号,回次)` 唯一；支持 `idempotency_key`；重复提交返回原回执（`duplicated:true`），累计只计一次；`mode:"suspend"` 可挂起等待 13.5 核清 |
+| 实收单/按原号找回 | `GET /api/handover/receipts/{回执号}`、`GET /api/handover/receipts/by-handover/{hno}?round_no=12` | 核对 14m、签收时间、实际经办人、是否含迟到异常 |
+| 领用核对 | `GET /api/handover/eligibility/{hno}/{round}` | 补报待核清时可按 14m 受理并注明异常未计入，或挂起 |
+| 挂起后核清确认 | `POST /api/handover/receipts/{回执号}/confirm` | 同一回执/同一台账行改为 13.5m，不新增接件 |
+| 原班补报 | `POST /api/handover/supplements`、`.../accept`、`.../verify`、`.../reject` | 核准后 `verified_depth_m=13.5`；只关联第 12 回次，不覆盖已归档回次 |
+| 地层复核提交 | `POST /api/handover/stratum-reviews` | `source=receipt` 从关联回执取实际进尺（状态一：采用旧 14m）；`source=supplement` 仅在补报已核清且无有效回执时采用 13.5m 首次采用（状态二：下载不算签）；`auto` 自动选择；幂等键防重复 |
+| 日志详情关联 | `GET /api/handover/drilling-logs/{log_id}/links`、`GET /api/drilling_log/{id}` | 关联原班补报、交接包、本次接件、复核记录 |
+| 重置场景 | `POST /api/handover/reset` | 恢复内置第 12 回次初始状态，便于分别走两个提交状态 |
+
+核验脚本（标准库，无需额外依赖）：
+
+```bash
+cd backend && ./run.sh            # 另开终端
+python3 /workspace/scripts/verify_handover.py http://127.0.0.1:8000
+```
+
+脚本覆盖 A（签收 14m→回执复核→核准 13.5）、B（仅下载→核清 13.5→补报首次采用）、
+C（挂起→核清→同一回执确认→复核）、D（禁止借用/重复开包/开包幂等）、E（通用路由与动作分派）。
+

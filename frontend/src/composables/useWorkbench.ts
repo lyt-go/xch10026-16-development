@@ -9,6 +9,7 @@ import {
   fetchCrossSummary,
   fetchCrossChain,
 } from '@/api/backend-service'
+import { fetchHandoverLinks } from '@/api/handover'
 import type { EntryRow } from '@/data/types'
 
 export function useWorkbench(moduleKey: Ref<string>) {
@@ -32,6 +33,7 @@ export function useWorkbench(moduleKey: Ref<string>) {
   const crossSummary = ref<any>(null)
   const selectedRow = ref<EntryRow | null>(null)
   const rowCrossChain = ref<any>(null)
+  const handoverLinks = ref<any>(null)
 
   const stats = computed(() => [
     { label: meta.metrics[0], value: total.value },
@@ -168,10 +170,19 @@ export function useWorkbench(moduleKey: Ref<string>) {
   async function rowClick(row: EntryRow) {
     selectedRow.value = row
     errorMessage.value = ''
+    handoverLinks.value = null
     try {
       rowCrossChain.value = await fetchCrossChain(meta.key, Number(row.id))
     } catch {
       rowCrossChain.value = null
+    }
+    if (meta.key === 'drilling_log') {
+      try {
+        const payload = await fetchHandoverLinks(Number(row.id))
+        handoverLinks.value = payload.links ?? null
+      } catch {
+        handoverLinks.value = null
+      }
     }
   }
 
@@ -213,6 +224,7 @@ export function useWorkbench(moduleKey: Ref<string>) {
     crossSummary,
     selectedRow,
     rowCrossChain,
+    handoverLinks,
     stats,
     statusSummary,
     boreholeProgress,
